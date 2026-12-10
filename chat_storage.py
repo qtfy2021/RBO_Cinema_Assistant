@@ -70,6 +70,18 @@ def save_messages(session_id, messages):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def cleanup_empty_sessions():
+    """Delete all session files with zero messages."""
+    _ensure_dir()
+    for path in HISTORY_DIR.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if len(data.get("messages", [])) == 0:
+                path.unlink()
+        except (json.JSONDecodeError, KeyError):
+            path.unlink(missing_ok=True)
+
+
 def list_sessions():
     """Return all sessions sorted by updated_at descending."""
     _ensure_dir()

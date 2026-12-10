@@ -15,12 +15,18 @@ if not api_key:
     except FileNotFoundError:
         api_key = None
 
-# Session state initialization
+# Session state initialization — only create a session once per browser session
+chat_storage.cleanup_empty_sessions()
 if "current_session_id" not in st.session_state:
-    st.session_state.current_session_id = chat_storage.create_session()
-if "history" not in st.session_state:
-    saved = chat_storage.load_session(st.session_state.current_session_id)
-    st.session_state.history = saved["messages"] if saved else []
+    # Reuse the most recent session if one exists, otherwise create new
+    sessions = chat_storage.list_sessions()
+    if sessions:
+        st.session_state.current_session_id = sessions[0]["session_id"]
+        saved = chat_storage.load_session(sessions[0]["session_id"])
+        st.session_state.history = saved["messages"] if saved else []
+    else:
+        st.session_state.current_session_id = chat_storage.create_session()
+        st.session_state.history = []
 if "trace" not in st.session_state:
     st.session_state.trace = []
 
@@ -116,8 +122,9 @@ with st.sidebar:
         chat_storage.save_messages(st.session_state.current_session_id, [])
         st.rerun()
 
-    # List saved sessions
+    # List saved sessions — filter out empty ones
     sessions = chat_storage.list_sessions()
+    sessions = [s for s in sessions if s["message_count"] > 0]
     if sessions:
         st.caption(f"{len(sessions)} saved conversation(s)")
         for s in sessions:
